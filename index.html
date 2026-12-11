@@ -114,9 +114,8 @@ background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding
 .advice{
 display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;
 font-size:13px;line-height:1.65;background:var(--panel2);border:1px solid var(--line);
-}.advice .dot{
-width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px;background:#5b6673;
-}.advice.good{border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.06)}
+}.advice .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px;background:#5b6673;}
+.advice.good{border-color:rgba(74,222,128,.3);background:rgba(74,222,128,.06)}
 .advice.good .dot{background:var(--good)}
 .advice.warn{border-color:rgba(251,191,36,.3);background:rgba(251,191,36,.06)}
 .advice.warn .dot{background:var(--warn)}
@@ -140,10 +139,8 @@ width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:6px;background:#
 .ref-section h3{font-size:16px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:9px}
 .ref-section h3::before{content:&apos;&apos;;width:4px;height:16px;border-radius:2px;background:linear-gradient(180deg,var(--accent),#ff9d4d)}
 .ref-grid{display:flex;gap:10px;flex-wrap:wrap}
-.ref-item{
-background:var(--panel);border:1px solid var(--line);border-radius:10px;
-padding:9px 15px;font-size:13px;color:var(--muted);
-}
+.ref-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 15px;font-size:13px;color:var(--muted);}
+
 .video-panel:fullscreen{background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:20px}
 .video-panel:fullscreen .video-wrap{width:min(92vw, 78vh*4/3)}
 
@@ -177,8 +174,7 @@ main{padding:20px 14px}
 </div>
 <div class="sport-grid" id="sportGrid"></div>
 <div class="notice">
- 摄像头功能需要 <b>HTTPS</b> 或 <b>localhost</b> 环境。直接双击 HTML 文件（file://）时浏览器会禁用摄像头，
-请使用本地服务器（如 <code>python -m http.server</code>）或部署到 GitHub Pages 后再使用。
+ 请确保允许浏览器使用摄像头。如果画面卡顿，请保证网络通畅（AI 模型首次加载需要几秒钟）。
 </div>
 </section>
 
@@ -243,10 +239,10 @@ SportMotion · 体育课堂动作实时分析 &nbsp;|&nbsp; AI 姿态估计由 M
 实际训练请结合专业教练指导与学生个体差异
 </footer>
 
-<!-- MediaPipe 依赖（需联网加载） -->
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous"></script>
+<!-- MediaPipe 依赖（添加了 defer，防止阻塞页面渲染） -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/pose/pose.js" crossorigin="anonymous" defer></script>
 
 <script>
 /* =========================================================
@@ -315,7 +311,7 @@ balance:   {label:&apos;平衡偏移&apos;, unit:&apos;&apos;,  ideal:[-0.15,0.1
 };
 
 /* =========================================================
-2. 全局状态
+2. 全局状态 & DOM
 ========================================================= */
 let currentSport = null;
 let pose = null, camera = null;
@@ -377,7 +373,6 @@ sportDesc.textContent = s.desc;
 buildMetricsUI(s);
 renderRefActions(s);
 
-// 重置状态
 adviceList.innerHTML = &apos;<p class="placeholder">开启摄像头后显示实时建议</p>&apos;;
 lastAdviceSig = &apos;&apos;;
 lastMetrics = null;
@@ -438,14 +433,12 @@ if (ok(rh) && ok(rk) && ok(ra)) m.rightKnee = calcAngle(rh, rk, ra);
 if (ok(ls) && ok(le) && ok(lw)) m.leftElbow  = calcAngle(ls, le, lw);
 if (ok(rs) && ok(re) && ok(rw)) m.rightElbow = calcAngle(rs, re, rw);
 
-// 躯干相对垂直的倾斜角（正=前倾/侧倾，负=后仰）
 if (ok(ls) && ok(rs) && ok(lh) && ok(rh)) {
 const smx = (ls.x + rs.x) / 2, smy = (ls.y + rs.y) / 2;
 const hmx = (lh.x + rh.x) / 2, hmy = (lh.y + rh.y) / 2;
-const dx = smx - hmx, dy = smy - hmy; // y 向下，肩在髋上方时 dy 为负
+const dx = smx - hmx, dy = smy - hmy;
 m.trunk = Math.atan2(dx, -dy) * 180 / Math.PI;
 }
-// 平衡：髋中点相对踝中点的水平偏移（用躯干长度归一化）
 if (ok(lh) && ok(rh) && ok(la) && ok(ra)) {
 const hmx = (lh.x + rh.x) / 2;
 const amx = (la.x + ra.x) / 2;
@@ -473,14 +466,12 @@ function buildAdvice(m, sport) {
 const list = [];
 const has = k => sport.checks.includes(k);
 
-// 平衡
 if (has(&apos;balance&apos;) && m.balance != null) {
 const ab = Math.abs(m.balance);
 if (ab > 0.25) list.push({t:&apos;warn&apos;, s:&apos;身体重心偏移较大，注意把重心调整到两脚之间，避免晃动。&apos;});
 else if (ab > 0.15) list.push({t:&apos;note&apos;, s:&apos;重心略有偏移，可微调站位保持身体稳定。&apos;});
 else list.push({t:&apos;good&apos;, s:&apos;身体平衡控制良好，重心稳定。&apos;});
 }
-// 膝盖
 const knees = [m.leftKnee, m.rightKnee].filter(v => v != null);
 if (knees.length && (has(&apos;leftKnee&apos;) || has(&apos;rightKnee&apos;))) {
 const avg = knees.reduce((a,b)=>a+b,0) / knees.length;
@@ -488,29 +479,24 @@ if (avg > 172) list.push({t:&apos;warn&apos;, s:&apos;膝关节过于僵直，�
 else if (avg < 75) list.push({t:&apos;note&apos;, s:&apos;膝关节弯曲较深，注意发力节奏与起身稳定性。&apos;});
 else list.push({t:&apos;good&apos;, s:&apos;膝关节屈伸角度合理，动作自然。&apos;});
 }
-// 躯干
 if (has(&apos;trunk&apos;) && m.trunk != null) {
 const at = Math.abs(m.trunk);
 if (at > 40) list.push({t:&apos;warn&apos;, s:&apos;躯干倾斜过大，核心收紧，保持身体稳定与视线方向。&apos;});
 else if (at > 25) list.push({t:&apos;note&apos;, s:&apos;躯干有一定倾斜，注意核心控制，避免过度前倾或后仰。&apos;});
 else list.push({t:&apos;good&apos;, s:&apos;躯干保持稳定，身体姿态良好。&apos;});
 }
-// 肘
 const elbows = [m.leftElbow, m.rightElbow].filter(v => v != null);
 if (elbows.length && (has(&apos;leftElbow&apos;) || has(&apos;rightElbow&apos;))) {
 const avg = elbows.reduce((a,b)=>a+b,0) / elbows.length;
 if (avg > 175) list.push({t:&apos;note&apos;, s:&apos;手臂接近完全伸直，注意肘关节不要锁死，保持微屈。&apos;});
 else if (avg < 50) list.push({t:&apos;note&apos;, s:&apos;肘关节弯曲较紧，注意放松肩臂，动作更舒展。&apos;});
 }
-// 项目特定
 if (sport.id === &apos;football&apos; && knees.length === 2) {
 const diff = Math.abs(m.leftKnee - m.rightKnee);
 if (diff > 50) list.push({t:&apos;note&apos;, s:&apos;左右腿角度差异较大，注意支撑腿与踢腿的分工配合。&apos;});
 }if (sport.id === &apos;basketball&apos; && m.rightElbow != null) {
 if (m.rightElbow < 70) list.push({t:&apos;note&apos;, s:&apos;投篮手肘弯曲较大，注意出手时充分伸展手臂。&apos;});
 if (m.rightElbow > 175) list.push({t:&apos;note&apos;, s:&apos;投篮手肘接近伸直，注意保持"投篮口袋"的弯曲角度。&apos;});
-}if (sport.id === &apos;volleyball&apos; && m.rightElbow != null && m.rightElbow < 100) {
-list.push({t:&apos;note&apos;, s:&apos;扣球挥臂时肘部弯曲较大，注意抬肘、高点击球。&apos;});
 }
 return list.slice(0, 5);
 }
@@ -534,7 +520,7 @@ if (!currentSport) return;
 currentSport.checks.forEach(key => {
 const el = metricsGrid.querySelector(`[data-key="${key}"]`);
 if (!el) return;
-const v = metrics[key];
+const v = metrics ? metrics[key] : null;
 const def = METRIC_DEF[key];
 const status = metricStatus(key, v);
 el.className = &apos;metric &apos; + status;
@@ -560,7 +546,7 @@ renderAdvice(buildAdvice(metrics, currentSport));
 function checkLibs() {
 if (typeof Pose === &apos;undefined&apos; || typeof Camera === &apos;undefined&apos; ||
 typeof drawConnectors === &apos;undefined&apos; || typeof POSE_CONNECTIONS === &apos;undefined&apos;) {
-alert(&apos;AI 模型库加载失败，请检查网络连接后刷新页面。&apos;);
+alert(&apos;AI 模型库正在加载中，请等待几秒钟再试，或检查网络连接。&apos;);
 return false;
 }return true;
 }
@@ -629,7 +615,6 @@ adviceList.innerHTML = &apos;<p class="placeholder">开启摄像头后显示实�
 lastAdviceSig = &apos;&apos;;
 lastMetrics = null;
 }
-/* 每帧回调 */
 function onPoseResults(results) {
 if (!poseReady) {
 poseReady = true;
@@ -643,7 +628,6 @@ overlay.height = h;
 }overlayCtx.clearRect(0, 0, w, h);
 
 if (results.poseLandmarks) {
-// 骨架
 drawConnectors(overlayCtx, results.poseLandmarks, POSE_CONNECTIONS,
 {color: &apos;rgba(34,211,238,.9)&apos;, lineWidth: 3});
 drawLandmarks(overlayCtx, results.poseLandmarks,
@@ -696,12 +680,10 @@ const std = Math.sqrt(vals.reduce((s,v)=>s+(v-mean)**2,0) / vals.length);
 stats[k] = {mean, min, max, std};
 });
 
-// 稳定性评分
 const stds = Object.values(stats).map(s => s.std);
 const avgStd = stds.length ? stds.reduce((a,b)=>a+b,0) / stds.length : 0;
 const stability = Math.round(Math.max(0, Math.min(100, 100 - avgStd * 2)));
 
-// 活动度评分
 const ranges = Object.values(stats).map(s => s.max - s.min);
 const avgRange = ranges.length ? ranges.reduce((a,b)=>a+b,0) / ranges.length : 0;
 const mobility = Math.round(Math.max(0, Math.min(100, avgRange * 1.5)));
@@ -766,7 +748,6 @@ else if (el.requestFullscreen) el.requestFullscreen();
 else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
 };
 
-/* 页面离开时关闭摄像头 */
 window.addEventListener(&apos;beforeunload&apos;, () => {
 if (video.srcObject) video.srcObject.getTracks().forEach(t => t.stop());
 });
